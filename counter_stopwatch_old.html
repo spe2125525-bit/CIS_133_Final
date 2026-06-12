@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Counter & Stopwatch</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>Counter & Stopwatch</strong></div>
+    <nav class="nav-links">
+      <a href="Utility_Hub.html">Home</a>
+      <a href="alarm_calendar.html">Alarm & Calendar</a>
+      <a href="notepad.html">Notepad</a>
+      <a href="counter_stopwatch.html">Counter & Stopwatch</a>
+    </nav>
+  </header>
+  <main class="container">
+    <section class="card">
+      <h1>Counter</h1>
+      <div class="form-group">
+        <input type="text" id="counterName" placeholder="Counter name">
+        <input type="number" id="counterStep" placeholder="Step size" value="1">
+        <button onclick="addCounter()">Create Counter</button>
+      </div>
+      <div id="countersList" class="list-container"></div>
+    </section>
+    <section class="card">
+      <h1>Stopwatch</h1>
+      <div class="form-group">
+        <input type="text" id="stopwatchLabel" placeholder="Stopwatch label" value="Stopwatch">
+        <button onclick="startStopwatch()">Start Stopwatch</button>
+      </div>
+      <div id="stopwatchesList" class="list-container"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = 'http://localhost:5000/api';
+    const stopwatchIntervals = {};
+    const stopwatches = {};
+
+    async function addCounter() {
+      const name = document.getElementById('counterName').value || 'Counter';
+      const step = parseInt(document.getElementById('counterStep').value) || 1;
+
+      try {
+        const response = await fetch(`${API_URL}/counters`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, value: 0, step })
+        });
+        document.getElementById('counterName').value = '';
+        document.getElementById('counterStep').value = '1';
+        loadCounters();
+      } catch (error) {
+        console.error('Error adding counter:', error);
+        alert('Failed to add counter. Is the server running?');
+      }
+    }
+
+    async function loadCounters() {
+      try {
+        const response = await fetch(`${API_URL}/counters`);
+        const counters = await response.json();
+        const list = document.getElementById('countersList');
+        
+        if (counters.length === 0) {
+          list.innerHTML = '<p>No counters yet</p>';
+          return;
+        }
+
+        list.innerHTML = counters.map(counter => `
+          <div class="list-item counter-item">
+            <div><strong>${counter.name}</strong></div>
+            <div class="counter-display">${counter.value}</div>
+            <div>
+              <button onclick="incrementCounter('${counter.id}')" class="btn-action">+ ${counter.step}</button>
+              <button onclick="decrementCounter('${counter.id}')" class="btn-action">- ${counter.step}</button>
+              <button onclick="resetCounter('${counter.id}')" class="btn-edit">Reset</button>
+              <button onclick="deleteCounter('${counter.id}')" class="btn-danger">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (error) {
+        console.error('Error loading counters:', error);
+      }
+    }
+
+    async function incrementCounter(id) {
+      try {
+        await fetch(`${API_URL}/counters/${id}/increment`, { method: 'POST' });
+        loadCounters();
+      } catch (error) {
+        console.error('Error incrementing counter:', error);
+      }
+    }
+
+    async function decrementCounter(id) {
+      try {
+        await fetch(`${API_URL}/counters/${id}/decrement`, { method: 'POST' });
+        loadCounters();
+      } catch (error) {
+        console.error('Error decrementing counter:', error);
+      }
+    }
+
+    async function resetCounter(id) {
+      try {
+        await fetch(`${API_URL}/counters/${id}/reset`, { method: 'POST' });
+        loadCounters();
+      } catch (error) {
+        console.error('Error resetting counter:', error);
+      }
+    }
+
+    async function deleteCounter(id) {
+      try {
+        await fetch(`${API_URL}/counters/${id}`, { method: 'DELETE' });
+        loadCounters();
+      } catch (error) {
+        console.error('Error deleting counter:', error);
+      }
+    }
+
+    function formatTime(seconds) {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    async function startStopwatch() {
+      const label = document.getElementById('stopwatchLabel').value || 'Stopwatch';
+      
+      try {
+        const response = await fetch(`${API_URL}/stopwatch/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label })
+        });
+        const session = await response.json();
+        
+        stopwatches[session.id] = {
+          label: label,
+          started_at: new Date(session.started_at),
+          is_running: true
+        };
+        
+        document.getElementById('stopwatchLabel').value = 'Stopwatch';
+        loadStopwatches();
+      } catch (error) {
+        console.error('Error starting stopwatch:', error);
+        alert('Failed to start stopwatch. Is the server running?');
+      }
+    }
+
+    function loadStopwatches() {
+      const list = document.getElementById('stopwatchesList');
+      const stopwatchIds = Object.keys(stopwatches);
+      
+      if (stopwatchIds.length === 0) {
+        list.innerHTML = '<p>No stopwatches running</p>';
+        return;
+      }
+
+      list.innerHTML = stopwatchIds.map(id => {
+        const sw = stopwatches[id];
+        const elapsed = (new Date() - sw.started_at) / 1000;
+        
+        return `
+          <div class="list-item stopwatch-item">
+            <div><strong>${sw.label}</strong></div>
+            <div class="stopwatch-display" id="stopwatch-${id}">${formatTime(elapsed)}</div>
+            <div>
+              <button onclick="pauseStopwatch('${id}')" class="btn-edit">Pause</button>
+              <button onclick="stopStopwatch('${id}')" class="btn-danger">Stop</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Start update interval for each stopwatch
+      stopwatchIds.forEach(id => {
+        if (stopwatchIntervals[id]) {
+          clearInterval(stopwatchIntervals[id]);
+        }
+        
+        if (stopwatches[id].is_running) {
+          stopwatchIntervals[id] = setInterval(() => {
+            const sw = stopwatches[id];
+            const elapsed = (new Date() - sw.started_at) / 1000;
+            const display = document.getElementById(`stopwatch-${id}`);
+            if (display) {
+              display.textContent = formatTime(elapsed);
+            }
+          }, 100);
+        }
+      });
+    }
+
+    function pauseStopwatch(id) {
+      if (stopwatches[id]) {
+        stopwatches[id].is_running = false;
+        if (stopwatchIntervals[id]) {
+          clearInterval(stopwatchIntervals[id]);
+        }
+      }
+    }
+
+    function stopStopwatch(id) {
+      if (stopwatchIntervals[id]) {
+        clearInterval(stopwatchIntervals[id]);
+      }
+      delete stopwatches[id];
+      loadStopwatches();
+    }
+
+    // Load on page load
+    window.addEventListener('load', () => {
+      loadCounters();
+      loadStopwatches();
+    });
+
+    // Cleanup intervals on page unload
+    window.addEventListener('beforeunload', () => {
+      Object.values(stopwatchIntervals).forEach(interval => clearInterval(interval));
+    });
+  </script>
+  <footer>
+    &copy; 2026 Utility Hub. All rights reserved.
+  </footer>
+</body>
+</html>

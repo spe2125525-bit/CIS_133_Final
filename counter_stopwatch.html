@@ -10,7 +10,7 @@
   <header class="topbar">
     <div><strong>Counter & Stopwatch</strong></div>
     <nav class="nav-links">
-      <a href="Utility_Hub_Final.html">Home</a>
+      <a href="Utility_Hub.html">Home</a>
       <a href="alarm_calendar.html">Alarm & Calendar</a>
       <a href="notepad.html">Notepad</a>
       <a href="counter_stopwatch.html">Counter & Stopwatch</a>
@@ -19,15 +19,439 @@
   <main class="container">
     <section class="card">
       <h1>Counter</h1>
-      <p>This page is your counter area. Add increment/decrement controls here.</p>
+      <div class="form-group">
+        <input type="text" id="counterName" placeholder="Counter name">
+        <input type="number" id="counterStep" placeholder="Step size" value="1">
+        <button onclick="addCounter()">Create Counter</button>
+      </div>
+      <div id="countersList" class="list-container"></div>
     </section>
     <section class="card">
       <h1>Stopwatch</h1>
-      <p>This page is your stopwatch area. Add timer controls and display here.</p>
+      <div class="form-group">
+        <input type="text" id="stopwatchLabel" placeholder="Stopwatch label" value="Stopwatch">
+        <button onclick="startStopwatch()">Start Stopwatch</button>
+      </div>
+      <div id="stopwatchesList" class="list-container"></div>
     </section>
   </main>
   <footer>
     &copy; 2026 Utility Hub. All rights reserved.
   </footer>
+
+  <script>
+    const COUNTER_API_URL = 'http://localhost:8080';  // Fast Java service
+    const COUNTERS_STORAGE_KEY = 'utility_hub_counters';
+    const stopwatchIntervals = {};
+    const stopwatches = {};
+
+    // Initialize on page load
+    window.addEventListener('load', () => {
+      loadCountersFromStorage();
+    });
+
+    // ==================== COUNTERS ====================
+
+    async function addCounter() {
+      const name = document.getElementById('counterName').value || 'Counter';
+      const step = parseInt(document.getElementById('counterStep').value) || 1;
+
+      const counterData = { 
+        id: Date.now().toString(),
+        name, 
+        value: 0, 
+        step,
+        created_at: new Date().toISOString()
+      };
+
+      // Save to local storage first (instant)
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      counters[counterData.id] = counterData;
+      localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+
+      // Sync with Java service in background
+      try {
+        const response = await fetch(`${COUNTER_API_URL}/counters`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, step })
+        });
+        if (response.ok) {
+          const counter = await response.json();
+          counterData.id = counter.id;
+          counters[counter.id] = counterData;
+          localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+        }
+      } catch (error) {
+        console.error('Java service not available, using local storage:', error);
+      }
+
+      document.getElementById('counterName').value = '';
+      document.getElementById('counterStep').value = '1';
+      loadCountersFromStorage();
+    }
+
+    function loadCountersFromStorage() {
+      const counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      const list = document.getElementById('countersList');
+      
+      if (Object.keys(counters).length === 0) {
+        list.innerHTML = '<p>No counters yet</p>';
+        return;
+      }
+
+      list.innerHTML = Object.entries(counters).map(([id, counter]) => `
+        <div class="list-item counter-item">
+          <div><strong>${counter.name}</strong></div>
+          <div class="counter-display">${counter.value}</div>
+          <div>
+            <button onclick="incrementCounter('${id}')" class="btn-action">+ ${counter.step}</button>
+            <button onclick="decrementCounter('${id}')" class="btn-action">- ${counter.step}</button>
+            <button onclick="resetCounter('${id}')" class="btn-edit">Reset</button>
+            <button onclick="deleteCounter('${id}')" class="btn-danger">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function incrementCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      if (counters[id]) {
+        counters[id].value += counters[id].step;
+        localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+      }
+
+      // Sync to Java service (non-blocking)
+      fetch(`${COUNTER_API_URL}/counters/${id}/increment`, { method: 'POST' }).catch(e => console.error(e));
+
+      loadCountersFromStorage();
+    }
+
+    async function decrementCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      if (counters[id]) {
+        counters[id].value -= counters[id].step;
+        localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+      }
+
+      // Sync to Java service (non-blocking)
+      fetch(`${COUNTER_API_URL}/counters/${id}/decrement`, { method: 'POST' }).catch(e => console.error(e));
+
+      loadCountersFromStorage();
+    }
+
+    async function resetCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      if (counters[id]) {
+        counters[id].value = 0;
+        localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+      }
+
+      // Sync to Java service (non-blocking)
+      fetch(`${COUNTER_API_URL}/counters/${id}/reset`, { method: 'POST' }).catch(e => console.error(e));
+
+      loadCountersFromStorage();
+    }
+
+    async function deleteCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      delete counters[id];
+      localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+
+      // Sync to Java service (non-blocking)
+      fetch(`${COUNTER_API_URL}/counters/${id}`, { method: 'DELETE' }).catch(e => console.error(e));
+
+      loadCountersFromStorage();
+    }
+
+    // ==================== STOPWATCH ====================
+
+    function formatTime(seconds) {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    async function startStopwatch() {
+      const label = document.getElementById('stopwatchLabel').value || 'Stopwatch';
+      
+      const sessionId = Date.now().toString();
+      stopwatches[sessionId] = {
+        label: label,
+        started_at: new Date(),
+        is_running: true
+      };
+      
+      document.getElementById('stopwatchLabel').value = 'Stopwatch';
+      loadStopwatches();
+    }
+
+    function loadStopwatches() {
+      const list = document.getElementById('stopwatchesList');
+      const stopwatchIds = Object.keys(stopwatches);
+      
+      if (stopwatchIds.length === 0) {
+        list.innerHTML = '<p>No stopwatches running</p>';
+        return;
+      }
+
+      list.innerHTML = stopwatchIds.map(id => {
+        const sw = stopwatches[id];
+        const elapsed = (new Date() - sw.started_at) / 1000;
+        
+        return `
+          <div class="list-item stopwatch-item">
+            <div><strong>${sw.label}</strong></div>
+            <div class="stopwatch-display" id="stopwatch-${id}">${formatTime(elapsed)}</div>
+            <div>
+              <button onclick="pauseStopwatch('${id}')" class="btn-edit">Pause</button>
+              <button onclick="stopStopwatch('${id}')" class="btn-danger">Stop</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Start update interval for each stopwatch
+      stopwatchIds.forEach(id => {
+        if (stopwatchIntervals[id]) {
+          clearInterval(stopwatchIntervals[id]);
+        }
+        
+        if (stopwatches[id].is_running) {
+          stopwatchIntervals[id] = setInterval(() => {
+            const sw = stopwatches[id];
+            const elapsed = (new Date() - sw.started_at) / 1000;
+            const display = document.getElementById(`stopwatch-${id}`);
+            if (display) {
+              display.textContent = formatTime(elapsed);
+            }
+          }, 100);
+        }
+      });
+    }
+
+    function pauseStopwatch(id) {
+      if (stopwatches[id]) {
+        stopwatches[id].is_running = false;
+        if (stopwatchIntervals[id]) {
+          clearInterval(stopwatchIntervals[id]);
+        }
+      }
+    }
+
+    function stopStopwatch(id) {
+      if (stopwatchIntervals[id]) {
+        clearInterval(stopwatchIntervals[id]);
+      }
+      delete stopwatches[id];
+      loadStopwatches();
+    }
+
+    // Cleanup intervals on page unload
+    window.addEventListener('beforeunload', () => {
+      Object.values(stopwatchIntervals).forEach(interval => clearInterval(interval));
+    });
+  </script>
+
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      counters[counterData.id] = counterData;
+      localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+
+      document.getElementById('counterName').value = '';
+      document.getElementById('counterStep').value = '1';
+      loadCountersFromStorage();
+    }
+
+    function loadCountersFromStorage() {
+      const counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      const list = document.getElementById('countersList');
+      
+      if (Object.keys(counters).length === 0) {
+        list.innerHTML = '<p>No counters yet</p>';
+        return;
+      }
+
+      list.innerHTML = Object.entries(counters).map(([id, counter]) => `
+        <div class="list-item counter-item">
+          <div><strong>${counter.name}</strong></div>
+          <div class="counter-display">${counter.value}</div>
+          <div>
+            <button onclick="incrementCounter('${id}')" class="btn-action">+ ${counter.step}</button>
+            <button onclick="decrementCounter('${id}')" class="btn-action">- ${counter.step}</button>
+            <button onclick="resetCounter('${id}')" class="btn-edit">Reset</button>
+            <button onclick="deleteCounter('${id}')" class="btn-danger">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function incrementCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      if (counters[id]) {
+        counters[id].value += counters[id].step;
+        localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+      }
+
+      try {
+        await fetch(`${API_URL}/counters/${id}/increment`, { method: 'POST' });
+      } catch (error) {
+        console.error('Server sync failed, using local value:', error);
+      }
+
+      loadCountersFromStorage();
+    }
+
+    async function decrementCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      if (counters[id]) {
+        counters[id].value -= counters[id].step;
+        localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+      }
+
+      try {
+        await fetch(`${API_URL}/counters/${id}/decrement`, { method: 'POST' });
+      } catch (error) {
+        console.error('Server sync failed, using local value:', error);
+      }
+
+      loadCountersFromStorage();
+    }
+
+    async function resetCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      if (counters[id]) {
+        counters[id].value = 0;
+        localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+      }
+
+      try {
+        await fetch(`${API_URL}/counters/${id}/reset`, { method: 'POST' });
+      } catch (error) {
+        console.error('Server sync failed, using local value:', error);
+      }
+
+      loadCountersFromStorage();
+    }
+
+    async function deleteCounter(id) {
+      let counters = JSON.parse(localStorage.getItem(COUNTERS_STORAGE_KEY)) || {};
+      delete counters[id];
+      localStorage.setItem(COUNTERS_STORAGE_KEY, JSON.stringify(counters));
+
+      try {
+        await fetch(`${API_URL}/counters/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        console.error('Server sync failed:', error);
+      }
+
+      loadCountersFromStorage();
+    }
+
+    // ==================== STOPWATCH ====================
+
+    function formatTime(seconds) {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    async function startStopwatch() {
+      const label = document.getElementById('stopwatchLabel').value || 'Stopwatch';
+      
+      try {
+        const response = await fetch(`${API_URL}/stopwatch/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label })
+        });
+        const session = await response.json();
+        
+        stopwatches[session.id] = {
+          label: label,
+          started_at: new Date(session.started_at),
+          is_running: true
+        };
+      } catch (error) {
+        console.error('Error starting stopwatch:', error);
+        const sessionId = Date.now().toString();
+        stopwatches[sessionId] = {
+          label: label,
+          started_at: new Date(),
+          is_running: true
+        };
+      }
+      
+      document.getElementById('stopwatchLabel').value = 'Stopwatch';
+      loadStopwatches();
+    }
+
+    function loadStopwatches() {
+      const list = document.getElementById('stopwatchesList');
+      const stopwatchIds = Object.keys(stopwatches);
+      
+      if (stopwatchIds.length === 0) {
+        list.innerHTML = '<p>No stopwatches running</p>';
+        return;
+      }
+
+      list.innerHTML = stopwatchIds.map(id => {
+        const sw = stopwatches[id];
+        const elapsed = (new Date() - sw.started_at) / 1000;
+        
+        return `
+          <div class="list-item stopwatch-item">
+            <div><strong>${sw.label}</strong></div>
+            <div class="stopwatch-display" id="stopwatch-${id}">${formatTime(elapsed)}</div>
+            <div>
+              <button onclick="pauseStopwatch('${id}')" class="btn-edit">Pause</button>
+              <button onclick="stopStopwatch('${id}')" class="btn-danger">Stop</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Start update interval for each stopwatch
+      stopwatchIds.forEach(id => {
+        if (stopwatchIntervals[id]) {
+          clearInterval(stopwatchIntervals[id]);
+        }
+        
+        if (stopwatches[id].is_running) {
+          stopwatchIntervals[id] = setInterval(() => {
+            const sw = stopwatches[id];
+            const elapsed = (new Date() - sw.started_at) / 1000;
+            const display = document.getElementById(`stopwatch-${id}`);
+            if (display) {
+              display.textContent = formatTime(elapsed);
+            }
+          }, 100);
+        }
+      });
+    }
+
+    function pauseStopwatch(id) {
+      if (stopwatches[id]) {
+        stopwatches[id].is_running = false;
+        if (stopwatchIntervals[id]) {
+          clearInterval(stopwatchIntervals[id]);
+        }
+      }
+    }
+
+    function stopStopwatch(id) {
+      if (stopwatchIntervals[id]) {
+        clearInterval(stopwatchIntervals[id]);
+      }
+      delete stopwatches[id];
+      loadStopwatches();
+    }
+
+    // Cleanup intervals on page unload
+    window.addEventListener('beforeunload', () => {
+      Object.values(stopwatchIntervals).forEach(interval => clearInterval(interval));
+    });
+  </script>
 </body>
 </html>

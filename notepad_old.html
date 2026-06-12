@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notepad</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>Notepad</strong></div>
+    <nav>
+      <a href="Utility_Hub.html">Home</a>
+      <a href="alarm_calendar.html">Alarm & Calendar</a>
+      <a href="notepad.html">Notepad</a>
+      <a href="counter_stopwatch.html">Counter & Stopwatch</a>
+    </nav>
+  </header>
+  <main class="container">
+    <section class="card">
+      <h1>Notepad</h1>
+      <div class="form-group">
+        <input type="text" id="noteTitle" placeholder="Note title">
+        <textarea id="noteContent" placeholder="Start typing..."></textarea>
+        <button onclick="addNote()">Create Note</button>
+      </div>
+      <div id="notesList" class="list-container"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = 'http://localhost:5000/api';
+    let currentNoteId = null;
+
+    async function addNote() {
+      const title = document.getElementById('noteTitle').value || 'Untitled';
+      const content = document.getElementById('noteContent').value;
+      
+      if (!content) {
+        alert('Please write something');
+        return;
+      }
+
+      try {
+        if (currentNoteId) {
+          // Update existing note
+          const response = await fetch(`${API_URL}/notes/${currentNoteId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content })
+          });
+        } else {
+          // Create new note
+          const response = await fetch(`${API_URL}/notes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content })
+          });
+        }
+        document.getElementById('noteTitle').value = '';
+        document.getElementById('noteContent').value = '';
+        currentNoteId = null;
+        loadNotes();
+      } catch (error) {
+        console.error('Error saving note:', error);
+        alert('Failed to save note. Is the server running?');
+      }
+    }
+
+    async function loadNotes() {
+      try {
+        const response = await fetch(`${API_URL}/notes`);
+        const notes = await response.json();
+        const list = document.getElementById('notesList');
+        
+        if (notes.length === 0) {
+          list.innerHTML = '<p>No notes yet</p>';
+          return;
+        }
+
+        list.innerHTML = notes.map(note => `
+          <div class="list-item note-item">
+            <div><strong>${note.title}</strong></div>
+            <div class="note-preview">${note.content.substring(0, 100)}${note.content.length > 100 ? '...' : ''}</div>
+            <div class="note-meta">Updated: ${new Date(note.updated_at).toLocaleString()}</div>
+            <button onclick="editNote('${note.id}')" class="btn-edit">Edit</button>
+            <button onclick="deleteNote('${note.id}')" class="btn-danger">Delete</button>
+          </div>
+        `).join('');
+      } catch (error) {
+        console.error('Error loading notes:', error);
+      }
+    }
+
+    async function editNote(id) {
+      try {
+        const response = await fetch(`${API_URL}/notes/${id}`);
+        const note = await response.json();
+        document.getElementById('noteTitle').value = note.title;
+        document.getElementById('noteContent').value = note.content;
+        currentNoteId = id;
+        document.getElementById('noteContent').focus();
+      } catch (error) {
+        console.error('Error loading note:', error);
+      }
+    }
+
+    async function deleteNote(id) {
+      if (!confirm('Delete this note?')) return;
+      try {
+        await fetch(`${API_URL}/notes/${id}`, { method: 'DELETE' });
+        loadNotes();
+      } catch (error) {
+        console.error('Error deleting note:', error);
+      }
+    }
+
+    // Load on page load
+    window.addEventListener('load', loadNotes);
+  </script>
+  <footer>
+    &copy; 2026 Utility Hub. All rights reserved.
+  </footer>
+</body>
+</html>

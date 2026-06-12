@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alarm & Calendar</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>Alarm & Calendar</strong></div>
+    <nav class="nav-links">
+      <a href="Utility_Hub.html">Home</a>
+      <a href="alarm_calendar.html">Alarm & Calendar</a>
+      <a href="notepad.html">Notepad</a>
+      <a href="counter_stopwatch.html">Counter & Stopwatch</a>
+    </nav>
+  </header>
+  <main class="container">
+    <section class="card">
+      <h1>Alarm</h1>
+      <div class="form-group">
+        <input type="time" id="alarmTime" placeholder="Set alarm time">
+        <input type="text" id="alarmLabel" placeholder="Alarm label" value="Alarm">
+        <button onclick="addAlarm()">Add Alarm</button>
+      </div>
+      <div id="alarmsList" class="list-container"></div>
+    </section>
+    <section class="card">
+      <h1>Calendar</h1>
+      <div class="form-group">
+        <input type="text" id="eventTitle" placeholder="Event title">
+        <input type="date" id="eventDate">
+        <input type="text" id="eventDescription" placeholder="Description">
+        <button onclick="addEvent()">Add Event</button>
+      </div>
+      <div id="eventsList" class="list-container"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = 'http://localhost:5000/api';
+
+    async function addAlarm() {
+      const time = document.getElementById('alarmTime').value;
+      const label = document.getElementById('alarmLabel').value;
+      
+      if (!time) {
+        alert('Please set a time');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/alarms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ time, label, enabled: true })
+        });
+        const alarm = await response.json();
+        document.getElementById('alarmTime').value = '';
+        document.getElementById('alarmLabel').value = 'Alarm';
+        loadAlarms();
+      } catch (error) {
+        console.error('Error adding alarm:', error);
+        alert('Failed to add alarm. Is the server running?');
+      }
+    }
+
+    async function loadAlarms() {
+      try {
+        const response = await fetch(`${API_URL}/alarms`);
+        const alarms = await response.json();
+        const list = document.getElementById('alarmsList');
+        
+        if (alarms.length === 0) {
+          list.innerHTML = '<p>No alarms set</p>';
+          return;
+        }
+
+        list.innerHTML = alarms.map(alarm => `
+          <div class="list-item">
+            <div><strong>${alarm.label}</strong> - ${alarm.time}</div>
+            <button onclick="deleteAlarm('${alarm.id}')" class="btn-danger">Delete</button>
+          </div>
+        `).join('');
+      } catch (error) {
+        console.error('Error loading alarms:', error);
+      }
+    }
+
+    async function deleteAlarm(id) {
+      try {
+        await fetch(`${API_URL}/alarms/${id}`, { method: 'DELETE' });
+        loadAlarms();
+      } catch (error) {
+        console.error('Error deleting alarm:', error);
+      }
+    }
+
+    async function addEvent() {
+      const title = document.getElementById('eventTitle').value;
+      const date = document.getElementById('eventDate').value;
+      const description = document.getElementById('eventDescription').value;
+      
+      if (!title || !date) {
+        alert('Please fill in title and date');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/calendar/events`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, date, description })
+        });
+        const event = await response.json();
+        document.getElementById('eventTitle').value = '';
+        document.getElementById('eventDate').value = '';
+        document.getElementById('eventDescription').value = '';
+        loadEvents();
+      } catch (error) {
+        console.error('Error adding event:', error);
+        alert('Failed to add event. Is the server running?');
+      }
+    }
+
+    async function loadEvents() {
+      try {
+        const response = await fetch(`${API_URL}/calendar/events`);
+        const events = await response.json();
+        const list = document.getElementById('eventsList');
+        
+        if (events.length === 0) {
+          list.innerHTML = '<p>No events scheduled</p>';
+          return;
+        }
+
+        list.innerHTML = events.map(event => `
+          <div class="list-item">
+            <div><strong>${event.title}</strong> - ${event.date}</div>
+            <div>${event.description}</div>
+            <button onclick="deleteEvent('${event.id}')" class="btn-danger">Delete</button>
+          </div>
+        `).join('');
+      } catch (error) {
+        console.error('Error loading events:', error);
+      }
+    }
+
+    async function deleteEvent(id) {
+      try {
+        await fetch(`${API_URL}/calendar/events/${id}`, { method: 'DELETE' });
+        loadEvents();
+      } catch (error) {
+        console.error('Error deleting event:', error);
+      }
+    }
+
+    // Load on page load
+    window.addEventListener('load', () => {
+      loadAlarms();
+      loadEvents();
+    });
+  </script>
+  <footer>
+    &copy; 2026 Utility Hub. All rights reserved.
+  </footer>
+</body>
+</html>

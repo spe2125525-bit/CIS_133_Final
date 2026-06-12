@@ -47,3 +47,545 @@ footer {
 .nav-links a {
   color: #fff;
 }
+
+/* Form Styling */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.form-group input,
+.form-group textarea {
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.form-group textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.form-group button {
+  padding: 10px 16px;
+  background: #203a63;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+  transition: background 0.2s;
+}
+
+.form-group button:hover {
+  background: #1a2d4a;
+}
+
+/* List Styling */
+.list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-item {
+  background: #f9f9f9;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list-item strong {
+  color: #203a63;
+}
+
+.list-item button {
+  padding: 6px 12px;
+  margin-right: 6px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.2s;
+}
+
+.btn-action,
+.btn-edit,
+.btn-danger {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.2s;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.btn-action {
+  background: #4CAF50;
+  color: white;
+}
+
+.btn-action:hover {
+  background: #45a049;
+}
+
+.btn-edit {
+  background: #2196F3;
+  color: white;
+}
+
+.btn-edit:hover {
+  background: #0b7dda;
+}
+
+.btn-danger {
+  background: #f44336;
+  color: white;
+}
+
+.btn-danger:hover {
+  background: #da190b;
+}
+
+/* Note-specific styling */
+.note-item {
+  padding: 16px;
+}
+
+.note-preview {
+  color: #666;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+
+.note-meta {
+  font-size: 12px;
+  color: #999;
+  margin-top: 8px;
+}
+
+/* Counter-specific styling */
+.counter-item {
+  text-align: center;
+  padding: 16px;
+}
+
+.counter-display {
+  font-size: 32px;
+  font-weight: bold;
+  color: #203a63;
+  margin: 12px 0;
+  padding: 12px;
+  background: #f0f0f0;
+  border-radius: 4px;
+}
+
+.counter-item button {
+  margin: 4px;
+}
+
+/* Stopwatch-specific styling */
+.stopwatch-item {
+  text-align: center;
+  padding: 16px;
+}
+
+.stopwatch-display {
+  font-size: 36px;
+  font-weight: bold;
+  color: #203a63;
+  margin: 12px 0;
+  padding: 16px;
+  background: #e3f2fd;
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+}
+
+/* Rich Text Editor Styles */
+.note-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.btn-primary {
+  background: #4CAF50;
+  color: white;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background 0.2s;
+}
+
+.btn-primary:hover {
+  background: #45a049;
+}
+
+.btn-secondary {
+  background: #757575;
+  color: white;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-secondary:hover {
+  background: #616161;
+}
+
+.note-editor-section {
+  background: #f5f5f5;
+  padding: 16px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+.note-info {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.note-title-input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.note-status {
+  padding: 4px 12px;
+  background: #e0e0e0;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #666;
+}
+
+.formatting-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 4px;
+  flex-wrap: wrap;
+}
+
+.formatting-toolbar label {
+  font-weight: bold;
+  font-size: 12px;
+  margin-right: 4px;
+}
+
+.formatting-toolbar select {
+  padding: 6px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.formatting-toolbar input[type="color"] {
+  width: 40px;
+  height: 32px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.format-btn {
+  padding: 6px 12px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s;
+}
+
+.format-btn:hover {
+  background: #f0f0f0;
+  border-color: #999;
+}
+
+.bold-btn {
+  font-weight: 900;
+}
+
+.italic-btn {
+  font-style: italic;
+}
+
+.underline-btn {
+  text-decoration: underline;
+}
+
+.note-editor {
+  background: #fff;
+  border: 2px solid #ddd;
+  border-radius: 4px;
+  padding: 16px;
+  min-height: 200px;
+  max-height: 400px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.note-editor:focus {
+  outline: none;
+  border-color: #203a63;
+}
+
+.note-editor[contenteditable]:empty:before {
+  content: attr(placeholder);
+  color: #aaa;
+}
+
+.note-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.notes-list-section {
+  margin-top: 24px;
+}
+
+.search-box {
+  margin-bottom: 12px;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+/* Import Panel Styles */
+.import-panel {
+  background: #f9f9f9;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.import-panel h3 {
+  margin-top: 0;
+  color: #203a63;
+}
+
+.import-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.import-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: bold;
+}
+
+.import-options input[type="file"] {
+  padding: 4px;
+}
+
+.calendar-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* Calendar Grid Styles */
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+
+.calendar-header .btn-nav {
+  background: #2196F3;
+  color: white;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.calendar-header .btn-nav:hover {
+  background: #0b7dda;
+}
+
+.month-year-selector {
+  display: flex;
+  gap: 8px;
+}
+
+.month-year-selector select,
+.month-year-selector input {
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.calendar-grid-container {
+  background: white;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: bold;
+  text-align: center;
+  color: #203a63;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+
+.calendar-cell {
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 8px;
+  min-height: 100px;
+  background: #f9f9f9;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calendar-cell:hover {
+  background: #e8f4f8;
+  border-color: #2196F3;
+}
+
+.calendar-cell.today {
+  background: #fff3cd;
+  border-color: #ff9800;
+}
+
+.calendar-cell.selected {
+  background: #c8e6c9;
+  border-color: #4CAF50;
+  border-width: 2px;
+}
+
+.calendar-cell.empty {
+  background: #f0f0f0;
+  border: none;
+  cursor: default;
+}
+
+.calendar-cell.empty:hover {
+  background: #f0f0f0;
+}
+
+.calendar-date {
+  font-weight: bold;
+  font-size: 14px;
+  color: #203a63;
+}
+
+.calendar-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.event-badge {
+  background: #2196F3;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-entry {
+  background: white;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  border: 1px solid #ddd;
+}
+
+.event-entry h3 {
+  margin-top: 0;
+  color: #203a63;
+}
+
+.event-entry input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.event-entry button {
+  background: #4CAF50;
+  color: white;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.event-entry button:hover {
+  background: #45a049;
+}
+
+.events-list-container {
+  background: white;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+}

@@ -10,7 +10,7 @@
   <header class="topbar">
     <div><strong>Alarm & Calendar</strong></div>
     <nav class="nav-links">
-      <a href="Utility_Hub_Final.html">Home</a>
+      <a href="Utility_Hub.html">Home</a>
       <a href="alarm_calendar.html">Alarm & Calendar</a>
       <a href="notepad.html">Notepad</a>
       <a href="counter_stopwatch.html">Counter & Stopwatch</a>
@@ -19,15 +19,458 @@
   <main class="container">
     <section class="card">
       <h1>Alarm</h1>
-      <p>This page is your alarm setup area. Add the alarm controls and status display here.</p>
+      <div class="form-group">
+        <input type="time" id="alarmTime" placeholder="Set alarm time">
+        <input type="text" id="alarmLabel" placeholder="Alarm label" value="Alarm">
+        <button onclick="addAlarm()">Add Alarm</button>
+      </div>
+      <div id="alarmsList" class="list-container"></div>
     </section>
     <section class="card">
       <h1>Calendar</h1>
-      <p>This page is your calendar view. Add a monthly event summary or date picker here.</p>
+      <div class="calendar-header">
+        <button onclick="previousWeek()" class="btn-nav">&larr; Week</button>
+        <div class="month-year-selector">
+          <select id="monthSelect" onchange="updateCalendar()">
+            <option value="0">January</option>
+            <option value="1">February</option>
+            <option value="2">March</option>
+            <option value="3">April</option>
+            <option value="4">May</option>
+            <option value="5">June</option>
+            <option value="6">July</option>
+            <option value="7">August</option>
+            <option value="8">September</option>
+            <option value="9">October</option>
+            <option value="10">November</option>
+            <option value="11">December</option>
+          </select>
+          <input type="number" id="yearSelect" min="2000" max="2100" onchange="updateCalendar()">
+        </div>
+        <button onclick="nextWeek()" class="btn-nav">Week &rarr;</button>
+      </div>
+
+      <div class="calendar-controls">
+        <button onclick="showImportPanel()" class="btn-secondary">Import</button>
+        <button onclick="exportEvents()" class="btn-secondary">Export</button>
+      </div>
+
+      <div class="calendar-grid-container">
+        <div class="calendar-weekdays">
+          <div>Sun</div>
+          <div>Mon</div>
+          <div>Tue</div>
+          <div>Wed</div>
+          <div>Thu</div>
+          <div>Fri</div>
+          <div>Sat</div>
+        </div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+      </div>
+
+      <div class="event-entry">
+        <h3>Add Event</h3>
+        <input type="text" id="selectedDate" placeholder="Select date from calendar" readonly>
+        <input type="text" id="eventTitle" placeholder="Event title">
+        <input type="text" id="eventDescription" placeholder="Description">
+        <button onclick="addEventToSelected()">Add Event</button>
+      </div>
+
+      <div id="importPanel" class="import-panel" style="display:none;">
+        <h3>Import Calendar Events</h3>
+        <div class="import-options">
+          <label>
+            <strong>CSV Format (Google Calendar Export):</strong>
+            <input type="file" id="csvFile" accept=".csv" onchange="importCSV(event)">
+          </label>
+          <label>
+            <strong>JSON Format:</strong>
+            <input type="file" id="jsonFile" accept=".json" onchange="importJSON(event)">
+          </label>
+        </div>
+        <button onclick="hideImportPanel()" class="btn-secondary">Close</button>
+      </div>
+
+      <div id="eventsList" class="events-list-container"></div>
     </section>
   </main>
   <footer>
     &copy; 2026 Utility Hub. All rights reserved.
   </footer>
+
+  <script>
+    const API_URL = 'http://localhost:5000/api';
+    const ALARMS_STORAGE_KEY = 'utility_hub_alarms';
+    const EVENTS_STORAGE_KEY = 'utility_hub_events';
+
+    // Initialize on page load
+    window.addEventListener('load', () => {
+      loadAlarmsFromStorage();
+      // Calendar initializes itself with its own event listener
+      syncWithServer();
+    });
+
+    // Sync with server every 30 seconds
+    setInterval(syncWithServer, 30000);
+
+    async function syncWithServer() {
+      try {
+        const alarmsResponse = await fetch(`${API_URL}/alarms`);
+        const eventsResponse = await fetch(`${API_URL}/calendar/events`);
+        
+        if (alarmsResponse.ok && eventsResponse.ok) {
+          const serverAlarms = await alarmsResponse.json();
+          const serverEvents = await eventsResponse.json();
+          
+          // Update local storage with server data
+          let localAlarms = {};
+          serverAlarms.forEach(alarm => {
+            localAlarms[alarm.id] = alarm;
+          });
+          localStorage.setItem(ALARMS_STORAGE_KEY, JSON.stringify(localAlarms));
+          
+          let localEvents = {};
+          serverEvents.forEach(event => {
+            localEvents[event.id] = event;
+          });
+          localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(localEvents));
+          
+          loadAlarmsFromStorage();
+          renderCalendarGrid();
+        }
+      } catch (error) {
+        console.error('Sync error (offline mode active):', error);
+      }
+    }
+
+    // ==================== ALARMS ====================
+
+    async function addAlarm() {
+      const time = document.getElementById('alarmTime').value;
+      const label = document.getElementById('alarmLabel').value;
+      
+      if (!time) {
+        alert('Please set a time');
+        return;
+      }
+
+      const alarmData = { time, label, enabled: true, id: Date.now().toString() };
+
+      try {
+        const response = await fetch(`${API_URL}/alarms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ time, label, enabled: true })
+        });
+        const alarm = await response.json();
+        alarmData.id = alarm.id;
+      } catch (error) {
+        console.error('Server error, using local storage:', error);
+      }
+
+      let alarms = JSON.parse(localStorage.getItem(ALARMS_STORAGE_KEY)) || {};
+      alarms[alarmData.id] = alarmData;
+      localStorage.setItem(ALARMS_STORAGE_KEY, JSON.stringify(alarms));
+
+      document.getElementById('alarmTime').value = '';
+      document.getElementById('alarmLabel').value = 'Alarm';
+      loadAlarmsFromStorage();
+    }
+
+    function loadAlarmsFromStorage() {
+      const alarms = JSON.parse(localStorage.getItem(ALARMS_STORAGE_KEY)) || {};
+      const list = document.getElementById('alarmsList');
+      
+      if (Object.keys(alarms).length === 0) {
+        list.innerHTML = '<p>No alarms set</p>';
+        return;
+      }
+
+      list.innerHTML = Object.entries(alarms).map(([id, alarm]) => `
+        <div class="list-item">
+          <div><strong>${alarm.label}</strong> - ${alarm.time}</div>
+          <button onclick="deleteAlarm('${id}')" class="btn-danger">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    async function deleteAlarm(id) {
+      try {
+        await fetch(`${API_URL}/alarms/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        console.error('Error deleting from server:', error);
+      }
+
+      let alarms = JSON.parse(localStorage.getItem(ALARMS_STORAGE_KEY)) || {};
+      delete alarms[id];
+      localStorage.setItem(ALARMS_STORAGE_KEY, JSON.stringify(alarms));
+      loadAlarmsFromStorage();
+    }
+
+    // ==================== CALENDAR EVENTS ====================
+
+    let currentViewDate = new Date();
+    let selectedDate = null;
+
+    window.addEventListener('load', () => {
+      const today = new Date();
+      document.getElementById('monthSelect').value = today.getMonth();
+      document.getElementById('yearSelect').value = today.getFullYear();
+      updateCalendar();
+    });
+
+    function updateCalendar() {
+      const month = parseInt(document.getElementById('monthSelect').value);
+      const year = parseInt(document.getElementById('yearSelect').value);
+      currentViewDate = new Date(year, month, 1);
+      renderCalendarGrid();
+    }
+
+    function previousWeek() {
+      currentViewDate.setDate(currentViewDate.getDate() - 7);
+      const month = currentViewDate.getMonth();
+      const year = currentViewDate.getFullYear();
+      document.getElementById('monthSelect').value = month;
+      document.getElementById('yearSelect').value = year;
+      renderCalendarGrid();
+    }
+
+    function nextWeek() {
+      currentViewDate.setDate(currentViewDate.getDate() + 7);
+      const month = currentViewDate.getMonth();
+      const year = currentViewDate.getFullYear();
+      document.getElementById('monthSelect').value = month;
+      document.getElementById('yearSelect').value = year;
+      renderCalendarGrid();
+    }
+
+    function renderCalendarGrid() {
+      const grid = document.getElementById('calendarGrid');
+      const month = currentViewDate.getMonth();
+      const year = currentViewDate.getFullYear();
+      
+      // Get first day of month and number of days
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+      
+      let html = '';
+      let date = 1;
+      
+      // Create 4 weeks (28 days)
+      for (let week = 0; week < 4; week++) {
+        for (let day = 0; day < 7; day++) {
+          const cellIndex = week * 7 + day;
+          
+          if ((cellIndex < firstDay && week === 0) || date > daysInMonth) {
+            html += '<div class="calendar-cell empty"></div>';
+          } else {
+            const currentDate = new Date(year, month, date);
+            const dateStr = currentDate.toISOString().split('T')[0];
+            const dayEvents = Object.values(events).filter(e => e.date === dateStr);
+            const isToday = currentDate.toDateString() === new Date().toDateString();
+            const isSelected = selectedDate === dateStr;
+            
+            html += `
+              <div class="calendar-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" 
+                   onclick="selectDate('${dateStr}')">
+                <div class="calendar-date">${date}</div>
+                <div class="calendar-events">
+                  ${dayEvents.map(e => `<div class="event-badge">${e.title}</div>`).join('')}
+                </div>
+              </div>
+            `;
+            date++;
+          }
+        }
+      }
+      
+      grid.innerHTML = html;
+      updateEventsList();
+    }
+
+    function selectDate(dateStr) {
+      selectedDate = dateStr;
+      document.getElementById('selectedDate').value = new Date(dateStr).toLocaleDateString();
+      renderCalendarGrid();
+    }
+
+    async function addEventToSelected() {
+      if (!selectedDate) {
+        alert('Please select a date from the calendar');
+        return;
+      }
+      
+      const title = document.getElementById('eventTitle').value;
+      const description = document.getElementById('eventDescription').value;
+      
+      if (!title) {
+        alert('Please enter an event title');
+        return;
+      }
+
+      const eventData = { 
+        title, 
+        date: selectedDate, 
+        description, 
+        id: Date.now().toString() 
+      };
+
+      try {
+        await fetch(`${API_URL}/calendar/events`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, date: selectedDate, description })
+        });
+      } catch (error) {
+        console.error('Server error, using local storage:', error);
+      }
+
+      let events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+      events[eventData.id] = eventData;
+      localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
+
+      document.getElementById('eventTitle').value = '';
+      document.getElementById('eventDescription').value = '';
+      renderCalendarGrid();
+    }
+
+    function updateEventsList() {
+      const events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+      const list = document.getElementById('eventsList');
+      
+      if (Object.keys(events).length === 0) {
+        list.innerHTML = '<p>No events scheduled</p>';
+        return;
+      }
+
+      const sortedEvents = Object.entries(events).sort(([,a], [,b]) => 
+        new Date(a.date) - new Date(b.date)
+      );
+
+      list.innerHTML = '<h3>All Events</h3>' + sortedEvents.map(([id, event]) => `
+        <div class="list-item">
+          <div><strong>${event.title}</strong> - ${new Date(event.date).toLocaleDateString()}</div>
+          <div>${event.description}</div>
+          <button onclick="deleteEvent('${id}')" class="btn-danger">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    async function deleteEvent(id) {
+      try {
+        await fetch(`${API_URL}/calendar/events/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        console.error('Error deleting from server:', error);
+      }
+
+      let events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+      delete events[id];
+      localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
+      renderCalendarGrid();
+    }
+
+    // ==================== IMPORT/EXPORT ====================
+
+    function showImportPanel() {
+      document.getElementById('importPanel').style.display = 'block';
+    }
+
+    function hideImportPanel() {
+      document.getElementById('importPanel').style.display = 'none';
+    }
+
+    function importCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const lines = e.target.result.split('\n');
+        let events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+        let imported = 0;
+
+        lines.forEach((line, index) => {
+          if (index === 0 || !line.trim()) return; // Skip header and empty lines
+          
+          const parts = line.split(',');
+          if (parts.length >= 2) {
+            const title = parts[0].trim().replace(/^"|"$/g, '');
+            const date = parts[1].trim().replace(/^"|"$/g, '');
+            
+            // Parse date from Google Calendar format (YYYY-MM-DD or similar)
+            if (title && date) {
+              const eventId = Date.now().toString() + imported;
+              events[eventId] = {
+                id: eventId,
+                title: title,
+                date: date.substring(0, 10),
+                description: parts[2] ? parts[2].trim().replace(/^"|"$/g, '') : ''
+              };
+              imported++;
+            }
+          }
+        });
+
+        localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
+        loadEventsFromStorage();
+        alert(`Imported ${imported} events from CSV`);
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const importedEvents = JSON.parse(e.target.result);
+          let events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+          
+          if (Array.isArray(importedEvents)) {
+            importedEvents.forEach((event, index) => {
+              const eventId = Date.now().toString() + index;
+              events[eventId] = {
+                id: eventId,
+                title: event.title || event.summary || 'Event',
+                date: event.date || event.start || '',
+                description: event.description || ''
+              };
+            });
+          } else {
+            Object.assign(events, importedEvents);
+          }
+          
+          localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
+          loadEventsFromStorage();
+          alert('Events imported successfully!');
+        } catch (error) {
+          alert('Error importing JSON: ' + error.message);
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function exportEvents() {
+      const events = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY)) || {};
+      if (Object.keys(events).length === 0) {
+        alert('No events to export');
+        return;
+      }
+
+      const dataStr = JSON.stringify(events, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `calendar_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
 </body>
 </html>
